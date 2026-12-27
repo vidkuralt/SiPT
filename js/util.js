@@ -1,7 +1,9 @@
 // Shared helpers: formatting, categories, geometry.
+import { t as tr, lang, locale } from './i18n.js';
+
 const TZ = 'Europe/Ljubljana';
-const timeFmt = new Intl.DateTimeFormat('sl-SI', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const dayFmt = new Intl.DateTimeFormat('sl-SI', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
+const timeFmt = new Intl.DateTimeFormat(locale, { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const dayFmt = new Intl.DateTimeFormat(locale, { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
 const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
 
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -15,17 +17,11 @@ export function duration(seconds) {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 }
 
-/** Slovenian plural: forms = [1, 2, 3-4, 5+]. */
-export function plural(n, forms) {
-  const r = n % 100;
-  return `${n} ${forms[r === 1 ? 0 : r === 2 ? 1 : r === 3 || r === 4 ? 2 : 3]}`;
-}
-
 export function relative(iso, now = Date.now()) {
   const m = Math.round((new Date(iso) - now) / 60000);
-  if (m < 0) return 'odpeljal';
-  if (m === 0) return 'zdaj';
-  return m < 60 ? `čez ${m} min` : '';
+  if (m < 0) return tr('departed');
+  if (m === 0) return tr('nowShort');
+  return m < 60 ? tr('inMin', { n: m }) : '';
 }
 
 /** Delay in whole minutes, or null when the source has no live data. */
@@ -35,10 +31,10 @@ export function delayOf(scheduled, actual, live = true) {
 }
 
 export function delayBadge(min, { quiet = false } = {}) {
-  if (min === null) return quiet ? '' : '<span class="delay none">po voznem redu</span>';
+  if (min === null) return quiet ? '' : `<span class="delay none">${tr('scheduled')}</span>`;
   if (min >= 1) return `<span class="delay ${min >= 5 ? 'late' : 'slight'}">+${min} min</span>`;
-  if (min <= -1) return `<span class="delay slight">${-min} min prej</span>`;
-  return '<span class="delay ok">točno</span>';
+  if (min <= -1) return `<span class="delay slight">${tr('early', { n: -min })}</span>`;
+  return `<span class="delay ok">${tr('onTime')}</span>`;
 }
 
 const RAIL = new Set(['RAIL', 'HIGHSPEED_RAIL', 'LONG_DISTANCE', 'NIGHT_RAIL', 'REGIONAL_FAST_RAIL', 'REGIONAL_RAIL', 'SUBURBAN']);
@@ -55,8 +51,8 @@ export function category(t) {
 }
 
 export function kindLabel(t) {
-  if (isReplacementBus(t)) return 'nadomestni avtobus';
-  return { rail: 'vlak', intercity: 'medkrajevni avtobus', city: 'mestni avtobus' }[category(t)];
+  if (isReplacementBus(t)) return tr('kindReplacement');
+  return tr({ rail: 'train', intercity: 'kindIntercity', city: 'kindCity' }[category(t)]);
 }
 
 export const lineName = (t) => String(t.displayName || t.routeShortName || '?').replace(/^0+(?=\d)/, '');
@@ -146,11 +142,19 @@ export const store = {
   set(key, value) { try { localStorage.setItem(`sipt.${key}`, JSON.stringify(value)); } catch { /* private mode */ } },
 };
 
-/** Current, Slovenian-language alerts. The railway feed repeats every alert in English. */
+const inEnglish = (a) => /\/en\//.test(a.url || '');
+const period = (a) => JSON.stringify(a.impactPeriod || []);
+
+/**
+ * Current alerts, each once. The railway feed repeats every alert in English: Slovenian readers get the
+ * original, everyone else the English text, and the original only where no English one covers the same period.
+ */
 export function activeAlerts(list = [], now = Date.now()) {
   const seen = new Set();
+  const english = new Set(list.filter(inEnglish).map(period));
   return list.filter((a) => {
-    if (/\/en\//.test(a.url || '') || seen.has(a.headerText)) return false;
+    const hidden = lang === 'sl' ? inEnglish(a) : !inEnglish(a) && english.has(period(a));
+    if (hidden || seen.has(a.headerText)) return false;
     seen.add(a.headerText);
     const p = a.impactPeriod;
     return !p?.length || p.some((r) => (!r.start || new Date(r.start) <= now) && (!r.end || new Date(r.end) >= now));
@@ -160,7 +164,7 @@ export function activeAlerts(list = [], now = Date.now()) {
 export function alertsHtml(list) {
   const alerts = activeAlerts(list);
   if (!alerts.length) return '';
-  return `<details class="alerts"><summary>${plural(alerts.length, ['obvestilo', 'obvestili', 'obvestila', 'obvestil'])} prevoznika</summary>${alerts
-    .map((a) => `<div><strong>${esc(a.headerText)}</strong><p>${esc(a.descriptionText)}</p>${/^https:\/\//.test(a.url || '') ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">Več pri prevozniku</a>` : ''}</div>`)
+  return `<details class="alerts"><summary>${tr('notices', { n: alerts.length })}</summary>${alerts
+    .map((a) => `<div><strong>${esc(a.headerText)}</strong><p>${esc(a.descriptionText)}</p>${/^https:\/\//.test(a.url || '') ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${tr('moreAt')}</a>` : ''}</div>`)
     .join('')}</details>`;
 }

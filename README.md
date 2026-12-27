@@ -7,6 +7,7 @@
 - **Povezave** – journey search across trains, intercity and city buses, with transfers, walking, live delays and warnings when a connection is at risk
 - **Postaje** – departures and arrivals for any stop, refreshed every 30 seconds
 - **V živo** – map and list of vehicles on the road, sorted by delay, with a stop-by-stop view of each trip
+- Nine languages: Slovenian, English, German, Spanish, French, Italian, Czech, Polish and Croatian
 - Saved routes and stops, shareable links, dark mode, and the last loaded results when offline
 
 ## Publish on GitHub Pages
@@ -49,6 +50,7 @@ The NAP feed itself needs a registered account and cannot be read from a browser
 | `js/api.js` | All network requests and clean-up of duplicates |
 | `js/map.js` | Leaflet map and moving vehicles |
 | `js/combo.js` | Place and stop picker |
+| `js/i18n.js` | Translations, one row per text |
 | `js/util.js` | Formatting, categories, geometry |
 | `sw.js` | App shell cache for offline use |
 

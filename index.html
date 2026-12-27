@@ -22,39 +22,40 @@
 <body data-view="pot">
 <header class="top">
   <a class="brand" href="#pot">SiPT</a>
-  <nav aria-label="Glavni meni">
-    <a href="#pot" data-tab="pot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3 3 0 0 1 0-5h6.5"/></svg>Povezave</a>
-    <a href="#odhodi" data-tab="odhodi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.4 2"/></svg>Postaje</a>
-    <a href="#zivo" data-tab="zivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.3A7 7 0 0 0 5 9.7C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.7" r="2.5"/></svg>V živo</a>
+  <nav aria-label="Glavni meni" data-t-label="menu">
+    <a href="#pot" data-tab="pot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3 3 0 0 1 0-5h6.5"/></svg><span data-t="tabRoutes">Povezave</span></a>
+    <a href="#odhodi" data-tab="odhodi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.4 2"/></svg><span data-t="tabStops">Postaje</span></a>
+    <a href="#zivo" data-tab="zivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.3A7 7 0 0 0 5 9.7C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.7" r="2.5"/></svg><span data-t="tabLive">V živo</span></a>
   </nav>
-  <button class="icon" id="about-open" aria-label="O aplikaciji"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.1"/></svg></button>
+  <div class="lang"><span id="lang-code" aria-hidden="true">SL</span><select id="lang" aria-label="Jezik" data-t-label="language"></select></div>
+  <button class="icon" id="about-open" aria-label="O aplikaciji" data-t-label="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.1"/></svg></button>
 </header>
 
 <main id="panel">
-  <button id="grip" aria-label="Skrči ali razširi seznam" aria-expanded="true"></button>
+  <button id="grip" aria-label="Skrči ali razširi seznam" data-t-label="grip" aria-expanded="true"></button>
 
   <section id="v-pot" hidden>
     <form id="search" class="slab" autocomplete="off">
-      <h1 class="sr">Poišči povezavo</h1>
+      <h1 class="sr" data-t="findJourney">Poišči povezavo</h1>
       <div class="ends">
-        <div class="combo" data-end="from"><label for="from">Od</label><input id="from" type="text" placeholder="postaja, kraj ali naslov" enterkeyhint="next"></div>
-        <div class="combo" data-end="to"><label for="to">Do</label><input id="to" type="text" placeholder="postaja, kraj ali naslov" enterkeyhint="search"></div>
-        <button type="button" class="icon" id="swap" aria-label="Zamenjaj smer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v15M4.5 15.5 8 19l3.5-3.5M16 20V5M12.5 8.5 16 5l3.5 3.5"/></svg></button>
+        <div class="combo" data-end="from"><label for="from" data-t="from">Od</label><input id="from" type="text" placeholder="postaja, kraj ali naslov" data-t-hint="placeHint" enterkeyhint="next"></div>
+        <div class="combo" data-end="to"><label for="to" data-t="to">Do</label><input id="to" type="text" placeholder="postaja, kraj ali naslov" data-t-hint="placeHint" enterkeyhint="search"></div>
+        <button type="button" class="icon" id="swap" aria-label="Zamenjaj smer" data-t-label="swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v15M4.5 15.5 8 19l3.5-3.5M16 20V5M12.5 8.5 16 5l3.5 3.5"/></svg></button>
       </div>
       <div class="when">
-        <div class="seg" role="radiogroup" aria-label="Čas">
-          <label><input type="radio" name="mode" value="now" checked><span>Zdaj</span></label>
-          <label><input type="radio" name="mode" value="dep"><span>Odhod ob</span></label>
-          <label><input type="radio" name="mode" value="arr"><span>Prihod do</span></label>
+        <div class="seg" role="radiogroup" aria-label="Čas" data-t-label="time">
+          <label><input type="radio" name="mode" value="now" checked><span data-t="now">Zdaj</span></label>
+          <label><input type="radio" name="mode" value="dep"><span data-t="departAt">Odhod ob</span></label>
+          <label><input type="radio" name="mode" value="arr"><span data-t="arriveBy">Prihod do</span></label>
         </div>
-        <input type="datetime-local" id="when" aria-label="Datum in ura" hidden>
+        <input type="datetime-local" id="when" aria-label="Datum in ura" data-t-label="dateTime" hidden>
       </div>
-      <div class="cats" id="cats" role="group" aria-label="Vrste prevoza">
-        <label><input type="checkbox" value="rail" checked><span>Vlak</span></label>
-        <label><input type="checkbox" value="intercity" checked><span>Medkrajevni bus</span></label>
-        <label><input type="checkbox" value="city" checked><span>Mestni bus</span></label>
+      <div class="cats" id="cats" role="group" aria-label="Vrste prevoza" data-t-label="modes">
+        <label><input type="checkbox" value="rail" checked><span data-t="modeRail">Vlak</span></label>
+        <label><input type="checkbox" value="intercity" checked><span data-t="modeIntercity">Medkrajevni bus</span></label>
+        <label><input type="checkbox" value="city" checked><span data-t="modeCity">Mestni bus</span></label>
       </div>
-      <button class="go">Poišči povezave</button>
+      <button class="go" data-t="search">Poišči povezave</button>
     </form>
     <div id="results" aria-live="polite"></div>
   </section>
@@ -63,20 +64,20 @@
 
   <section id="v-odhodi" hidden>
     <div class="slab">
-      <h1 class="sr">Odhodi s postaje</h1>
-      <div class="ends one"><div class="combo" data-end="stop"><label for="stop">Postaja</label><input id="stop" type="text" placeholder="npr. Ljubljana AP, Bavarski dvor" autocomplete="off" enterkeyhint="search"></div></div>
+      <h1 class="sr" data-t="stopTitle">Odhodi s postaje</h1>
+      <div class="ends one"><div class="combo" data-end="stop"><label for="stop" data-t="stop">Postaja</label><input id="stop" type="text" placeholder="npr. Ljubljana AP, Bavarski dvor" data-t-hint="stopHint" autocomplete="off" enterkeyhint="search"></div></div>
     </div>
     <div id="board"></div>
   </section>
 
   <section id="v-zivo" hidden>
     <div class="livebar">
-      <h1 class="sr">Vozila v živo</h1>
-      <input id="vsearch" type="search" placeholder="Številka vlaka ali linija, npr. IC 350" aria-label="Išči vozilo" autocomplete="off">
-      <div class="cats" id="vcats" role="group" aria-label="Vrste vozil">
-        <label><input type="checkbox" value="rail" checked><span>Vlaki</span></label>
-        <label><input type="checkbox" value="intercity" checked><span>Medkrajevni</span></label>
-        <label><input type="checkbox" value="city" checked><span>Mestni</span></label>
+      <h1 class="sr" data-t="liveTitle">Vozila v živo</h1>
+      <input id="vsearch" type="search" placeholder="Številka vlaka ali linija, npr. IC 350" data-t-hint="vehicleHint" aria-label="Išči vozilo" data-t-label="findVehicle" autocomplete="off">
+      <div class="cats" id="vcats" role="group" aria-label="Vrste vozil" data-t-label="modes">
+        <label><input type="checkbox" value="rail" checked><span data-t="liveRail">Vlaki</span></label>
+        <label><input type="checkbox" value="intercity" checked><span data-t="liveIntercity">Medkrajevni</span></label>
+        <label><input type="checkbox" value="city" checked><span data-t="liveCity">Mestni</span></label>
       </div>
       <p id="vsum" class="note" aria-live="polite"></p>
     </div>
@@ -86,21 +87,26 @@
   <section id="v-voznja" hidden></section>
 </main>
 
-<div id="map" role="application" aria-label="Zemljevid"></div>
-<button class="icon" id="locate" aria-label="Pokaži mojo lokacijo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg></button>
+<div id="map" role="application" aria-label="Zemljevid" data-t-label="map"></div>
+<button class="icon" id="locate" aria-label="Pokaži mojo lokacijo" data-t-label="showMe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg></button>
 <div id="toast" role="status"></div>
 
 <dialog id="about">
   <h2>SiPT</h2>
-  <p>Slovenski iskalnik potniškega transporta (Slovenian Public Transport) je odprtokoden in nekomercialen projekt. Ni uradna aplikacija prevoznikov. Pred pomembno potjo čas preveri tudi pri prevozniku.</p>
-  <h3>Kako natančna je lokacija?</h3>
-  <p>Če vozilo oddaja lokacijo GPS, je na zemljevidu tam, kjer res je. Druga vozila so narisana tam, kjer naj bi bila glede na vozni red in trenutno zamudo. V podrobnostih vsake vožnje piše, za kateri način gre.</p>
-  <h3>Viri podatkov</h3>
-  <p>Vozni redi: <a href="https://www.nap.si/sl/tt-itinerary" target="_blank" rel="noopener">NAP / IJPP</a> (CC BY-SA 4.0) in mestni prevozniki. Iskanje poti: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a>. Zamude in lokacije GPS: <a href="https://brezavta.si" target="_blank" rel="noopener">brezavta.si / oJPP</a>. Zemljevid: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.</p>
-  <h3>Zasebnost</h3>
-  <p>Priljubljene in nedavne poti ostanejo v tvoji napravi. Iskani kraji in lokacija, če jo dovoliš, se pošljejo storitvi Transitous, da najde povezavo. Zemljevid se nalaga s strežnikov OpenStreetMap.</p>
-  <p>Avtor: <a href="https://vidkuralt.github.io" target="_blank" rel="noopener">Vid Kuralt</a></p>
-  <form method="dialog"><button class="go">Zapri</button></form>
+  <p data-t="aboutText"></p>
+  <h3 data-t="accuracy">Kako natančna je lokacija?</h3>
+  <p data-t="accuracyText"></p>
+  <h3 data-t="sources">Viri podatkov</h3>
+  <ul class="plainlist">
+    <li><span data-t="srcTimetables">Vozni redi</span>: <a href="https://www.nap.si/sl/tt-itinerary" target="_blank" rel="noopener">NAP / IJPP</a> (CC BY-SA 4.0), LPP, Marprom, Celebus</li>
+    <li><span data-t="srcRouting">Iskanje poti</span>: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a></li>
+    <li><span data-t="srcPositions">Zamude in lokacije GPS</span>: <a href="https://brezavta.si" target="_blank" rel="noopener">brezavta.si / oJPP</a></li>
+    <li><span data-t="map">Zemljevid</span>: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></li>
+  </ul>
+  <h3 data-t="privacy">Zasebnost</h3>
+  <p data-t="privacyText"></p>
+  <p><span data-t="author">Avtor</span>: <a href="https://vidkuralt.github.io" target="_blank" rel="noopener">Vid Kuralt</a></p>
+  <form method="dialog"><button class="go" data-t="close">Zapri</button></form>
 </dialog>
 <noscript>Za delovanje aplikacije vklopi JavaScript.</noscript>
 </body>

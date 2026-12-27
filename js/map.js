@@ -1,5 +1,6 @@
 // Leaflet map: vehicles, journey lines and stops.
 import { esc, category, lineName, lineColors, decodePolyline, track, pointAt } from './util.js';
+import { t as tr } from './i18n.js';
 import { SLOVENIA } from './api.js';
 
 const L = window.L;
@@ -11,11 +12,11 @@ export function initMap(el, pick) {
   onPick = pick;
   map = L.map(el, { zoomControl: false, attributionControl: true, minZoom: 7, maxBounds: [[44.2, 11.5], [48, 18.5]] });
   map.fitBounds([SLOVENIA.min, SLOVENIA.max]);
-  L.control.zoom({ position: 'topright', zoomInTitle: 'Povečaj', zoomOutTitle: 'Pomanjšaj' }).addTo(map);
+  L.control.zoom({ position: 'topright', zoomInTitle: tr('zoomIn'), zoomOutTitle: tr('zoomOut') }).addTo(map);
   map.attributionControl.setPrefix('');
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, vozni redi <a href="https://transitous.org/sources/">Transitous</a>',
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, ' + `${tr('timetables')} <a href="https://transitous.org/sources/">Transitous</a>`,
   }).addTo(map);
   fleet = L.layerGroup();
   lines = L.layerGroup().addTo(map);

@@ -43,6 +43,11 @@ a { color: inherit; }
 
 /* Shell: phone */
 .top { position: fixed; inset: 0 0 auto; height: 52px; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 16px; background: var(--sheet); color: var(--on-sheet); }
+.lang { position: relative; display: grid; place-items: center; height: 44px; min-width: 44px; margin-left: auto; border-radius: 6px; font-weight: 600; }
+.lang select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 1rem; color: #101b30; background: #fff; }
+.lang:has(:focus-visible) { outline: 3px solid var(--focus); }
+.lang span::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -3px; }
+.plainlist { margin-top: 6px; display: grid; gap: 4px; }
 .brand { font: 600 1.6rem/1 "Barlow SC", Barlow, sans-serif; text-decoration: none; }
 nav { position: fixed; inset: auto 0 0; height: var(--nav); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(3, 1fr); background: var(--paper); color: var(--soft); border-top: 1px solid var(--rule); z-index: 30; }
 nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: .875rem; text-decoration: none; }
@@ -67,14 +72,15 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 4
 
 /* Shell: desktop */
 @media (min-width: 860px) {
-  .top { width: 440px; right: auto; height: 60px; gap: 8px; border-right: 1px solid var(--rule); }
+  .top { width: 470px; right: auto; height: 60px; gap: 8px; border-right: 1px solid var(--rule); }
   nav { position: static; display: flex; height: auto; padding: 0; margin-left: auto; background: none; border: 0; color: var(--on-sheet); gap: 2px; }
   nav svg { display: none; }
-  nav a { padding: 9px 11px; border-radius: 6px; font-size: 1rem; }
+  .lang { margin-left: 0; }
+  nav a { padding: 9px 9px; border-radius: 6px; font-size: 1rem; }
   nav a:hover { background: rgb(16 27 48 / .1); }
   nav a[aria-current] { box-shadow: none; background: var(--on-sheet); color: var(--sheet); }
-  #panel { inset: 60px auto 0 0; width: 440px; border-right: 1px solid var(--rule); }
-  #map { inset: 0 0 0 440px; }
+  #panel { inset: 60px auto 0 0; width: 470px; border-right: 1px solid var(--rule); }
+  #map { inset: 0 0 0 470px; }
   #locate { display: grid; top: 114px; }
 }
 
@@ -85,7 +91,7 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 4
 .ends #swap { position: absolute; right: 0; top: 50%; translate: 0 -50%; }
 .combo { position: relative; }
 .combo label { position: absolute; left: 12px; top: 14px; font-weight: 600; pointer-events: none; z-index: 1; color: var(--on-field); }
-.combo input { width: 100%; height: 50px; border: 0; background: var(--field); color: var(--on-field); padding: 0 12px 0 46px; font-size: 1.0625rem; text-overflow: ellipsis; }
+.combo input { width: 100%; height: 50px; border: 0; background: var(--field); color: var(--on-field); padding: 0 8px 0 60px; font-size: 1.0625rem; text-overflow: ellipsis; }
 .combo input::placeholder { color: #667085; opacity: 1; }
 .combo:first-child input { border-radius: 6px 6px 0 0; }
 .combo:nth-child(2) input { border-radius: 0 0 6px 6px; }

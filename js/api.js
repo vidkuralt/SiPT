@@ -1,5 +1,6 @@
 // Data access. Everything runs in the browser; there is no backend and no key.
 import { feedOf, lineName, category, metres } from './util.js';
+import { lang } from './i18n.js';
 
 const API = 'https://api.transitous.org/api';
 const GPS = 'https://api.beta.brezavta.si';
@@ -33,7 +34,7 @@ const cacheUrl = (name, params) => `./__data/${name}?${query(params)}`;
 
 export async function geocode(text, { stopsOnly = false, signal } = {}) {
   const list = await getJson(`${API}/v1/geocode?${query({
-    text, language: 'sl', type: stopsOnly ? 'STOP' : undefined, place: '46.12,14.82', placeBias: 4,
+    text, language: lang, type: stopsOnly ? 'STOP' : undefined, place: '46.12,14.82', placeBias: 4,
     min: SLOVENIA.min.join(), max: SLOVENIA.max.join(),
   })}`, { signal });
   const out = [];
@@ -75,7 +76,7 @@ export async function plan({ from, to, when, arriveBy, cats, cursor }, signal) {
   const all = cats.size === 3;
   const base = {
     fromPlace: `${from.lat},${from.lon}`, toPlace: `${to.lat},${to.lon}`, arriveBy: arriveBy || undefined,
-    maxPreTransitTime: 1500, maxPostTransitTime: 1500, maxTransfers: 5, language: 'sl', pageCursor: cursor,
+    maxPreTransitTime: 1500, maxPostTransitTime: 1500, maxTransfers: 5, language: lang, pageCursor: cursor,
   };
   const ask = (transitModes, numItineraries) => getJson(
     `${API}/v6/plan?${query({ ...base, transitModes, numItineraries, time: (when || new Date()).toISOString() })}`,
@@ -95,7 +96,7 @@ export async function plan({ from, to, when, arriveBy, cats, cursor }, signal) {
 }
 
 export async function board(stop, { arrivals = false } = {}, signal) {
-  const params = { stopId: stop.id, center: `${stop.lat},${stop.lon}`, radius: 80, n: 40, language: 'sl', arriveBy: arrivals, direction: 'LATER' };
+  const params = { stopId: stop.id, center: `${stop.lat},${stop.lon}`, radius: 80, n: 40, language: lang, arriveBy: arrivals, direction: 'LATER' };
   const data = await getJson(`${API}/v6/stoptimes?${query(params)}`, { signal, cacheKey: cacheUrl('board', params) });
   const field = arrivals ? 'scheduledArrival' : 'scheduledDeparture';
   const rows = [];
@@ -110,7 +111,7 @@ export async function board(stop, { arrivals = false } = {}, signal) {
 }
 
 export async function trip(id, signal) {
-  const data = await getJson(`${API}/v6/trip?${query({ tripId: id, language: 'sl' })}`, { signal });
+  const data = await getJson(`${API}/v6/trip?${query({ tripId: id, language: lang })}`, { signal });
   const leg = data.legs[0];
   return { ...leg, stops: [leg.from, ...(leg.intermediateStops || []), leg.to] };
 }
@@ -131,7 +132,7 @@ export async function vehicles({ box = SLOVENIA, precision = 3 } = {}, signal) {
 export async function stopsNear(lat, lon, signal) {
   const [dLat, dLon] = [0.009, 0.013];
   const list = await getJson(`${API}/v6/map/stops?${query({
-    min: `${lat - dLat},${lon - dLon}`, max: `${lat + dLat},${lon + dLon}`, language: 'sl',
+    min: `${lat - dLat},${lon - dLon}`, max: `${lat + dLat},${lon + dLon}`, language: lang,
   })}`, { signal });
   const byName = new Map();
   for (const s of list) {

@@ -1,13 +1,14 @@
 // Accessible place picker with recent places and "my location".
 import { $, esc, store } from './util.js';
+import { t } from './i18n.js';
 import { geocode } from './api.js';
 
 const RAILISH = /RAIL|LONG_DISTANCE|SUBURBAN/;
 export const placeKind = (p) => {
-  if (p.type !== 'STOP') return p.type === 'ADDRESS' ? 'naslov' : 'kraj';
+  if (p.type !== 'STOP') return p.type === 'ADDRESS' ? t('address') : t('place');
   const rail = p.modes.some((m) => RAILISH.test(m));
   const bus = p.modes.some((m) => /BUS|COACH/.test(m));
-  return rail && bus ? 'vlak in avtobus' : rail ? 'vlak' : 'avtobus';
+  return rail && bus ? t('trainBus') : rail ? t('train') : t('bus');
 };
 
 export function locate() {
@@ -35,7 +36,7 @@ export function combo(root, { stopsOnly = false, onPick, onError }) {
   function render(next, message = '') {
     items = next;
     active = -1;
-    list.innerHTML = items.map((p, i) => `<li role="option" id="${list.id}-${i}" data-i="${i}">${p.here ? '<b>Moja lokacija</b>' : `<b>${esc(p.name)}</b><small>${esc([p.area !== p.name && p.area, placeKind(p)].filter(Boolean).join(', '))}</small>`}</li>`).join('')
+    list.innerHTML = items.map((p, i) => `<li role="option" id="${list.id}-${i}" data-i="${i}">${p.here ? `<b>${t('myLocation')}</b>` : `<b>${esc(p.name)}</b><small>${esc([p.area !== p.name && p.area, placeKind(p)].filter(Boolean).join(', '))}</small>`}</li>`).join('')
       + (message ? `<li class="msg">${esc(message)}</li>` : '');
     open(items.length > 0 || !!message);
   }
@@ -56,13 +57,13 @@ export function combo(root, { stopsOnly = false, onPick, onError }) {
   async function choose(p) {
     open(false);
     if (p.here) {
-      input.value = 'Iščem lokacijo …';
+      input.value = t('locating');
       try {
         const [lat, lon] = await locate();
-        p = { type: 'PLACE', name: 'Moja lokacija', area: '', lat, lon, modes: [] };
+        p = { type: 'PLACE', name: t('myLocation'), area: '', lat, lon, modes: [] };
       } catch {
         input.value = '';
-        return onError('Lokacije ni bilo mogoče dobiti. V brskalniku dovoli dostop do nje ali vpiši kraj.');
+        return onError(t('noLocation'));
       }
     } else {
       store.set(key, [p, ...store.get(key, []).filter((r) => r.name !== p.name || r.area !== p.area)].slice(0, 6));
@@ -99,8 +100,8 @@ export function combo(root, { stopsOnly = false, onPick, onError }) {
       const { signal } = ctl;
       try {
         const found = await geocode(text, { stopsOnly, signal });
-        if (document.activeElement === input) render(found, found.length ? '' : 'Ni zadetkov. Preveri črkovanje.');
-      } catch { if (!signal.aborted) render([], 'Iskanje krajev trenutno ne deluje. Preveri povezavo.'); }
+        if (document.activeElement === input) render(found, found.length ? '' : t('noMatches'));
+      } catch { if (!signal.aborted) render([], t('placesDown')); }
     }, 180);
   });
   input.addEventListener('keydown', (e) => {

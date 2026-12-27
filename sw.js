@@ -1,8 +1,8 @@
 // App shell cache. Serves the saved copy at once and refreshes it in the background,
 // so a new release shows up on the next visit. Live data is never cached here (see js/api.js).
-const CACHE = 'sipt-shell-v1';
+const CACHE = 'sipt-shell-v2';
 const SHELL = [
-  './', 'css/app.css', 'js/app.js', 'js/api.js', 'js/map.js', 'js/combo.js', 'js/util.js', 'manifest.webmanifest',
+  './', 'css/app.css', 'js/app.js', 'js/api.js', 'js/map.js', 'js/combo.js', 'js/util.js', 'js/i18n.js', 'manifest.webmanifest',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icons/icon.svg', 'icons/icon-192.png',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-ext-400-normal.woff2',
   'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-ext-600-normal.woff2',
