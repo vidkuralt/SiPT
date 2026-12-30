@@ -57,32 +57,46 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 4
 #map { position: fixed; inset: 52px 0 var(--nav); background: var(--tint); z-index: 1; }
 #grip { display: none; }
 #locate { display: none; position: fixed; right: 10px; top: 166px; z-index: 5; background: var(--paper); box-shadow: 0 1px 5px rgb(0 0 0 / .35); }
-@media (max-width: 859px) {
-  body:is([data-view=zivo], [data-view=voznja], [data-view=potovanje]) {
+@media (max-width: 639px) {
+  body:is([data-view=zivo], [data-view=voznja], [data-view=potovanje], .mapon) {
     & #map { bottom: calc(var(--nav) + 52dvh); }
     & #panel { top: calc(100dvh - var(--nav) - 52dvh); }
     & #locate { display: grid; }
     & #grip { display: block; position: sticky; top: 0; z-index: 3; width: 100%; height: 26px; background: var(--paper); border-top: 1px solid var(--rule); }
     & #grip::before { content: ""; position: absolute; left: 50%; top: 10px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: var(--soft); }
   }
-  body.low:is([data-view=zivo], [data-view=voznja], [data-view=potovanje]) {
+  body.low:is([data-view=zivo], [data-view=voznja], [data-view=potovanje], .mapon) {
     & #map { bottom: calc(var(--nav) + 150px); }
     & #panel { top: calc(100dvh - var(--nav) - 150px); overflow: hidden; }
   }
 }
 
-/* Shell: desktop */
-@media (min-width: 860px) {
-  .top { width: 470px; right: auto; height: 60px; gap: 8px; border-right: 1px solid var(--rule); }
+/* Shell: list beside the map, on unfolded phones, tablets and computers */
+@media (min-width: 640px) {
+  :root { --side: clamp(320px, 48vw, 470px); --seam: 0px; }
+  .top { height: 60px; gap: 8px; padding-left: max(16px, env(safe-area-inset-left)); }
   nav { position: static; display: flex; height: auto; padding: 0; margin-left: auto; background: none; border: 0; color: var(--on-sheet); gap: 2px; }
   nav svg { display: none; }
   .lang { margin-left: 0; }
   nav a { padding: 9px 9px; border-radius: 6px; font-size: 1rem; }
   nav a:hover { background: rgb(16 27 48 / .1); }
   nav a[aria-current] { box-shadow: none; background: var(--on-sheet); color: var(--sheet); }
-  #panel { inset: 60px auto 0 0; width: 470px; border-right: 1px solid var(--rule); }
-  #map { inset: 0 0 0 470px; }
-  #locate { display: grid; top: 114px; }
+  #panel { inset: 60px auto 0 0; width: var(--side); border-right: 1px solid var(--rule); }
+  #map { inset: 60px 0 0 calc(var(--side) + var(--seam)); }
+  #locate { display: grid; top: 174px; }
+  body #toast { bottom: 14px; }
+}
+/* Half-folded book: the list and the map each take one half, clear of the hinge. */
+@media (min-width: 640px) and (horizontal-viewport-segments: 2) {
+  :root {
+    --side: env(viewport-segment-width 0 0, 50vw);
+    --seam: calc(env(viewport-segment-left 1 0, 50vw) - env(viewport-segment-right 0 0, 50vw));
+  }
+}
+@media (min-width: 980px) {
+  .top { width: 470px; right: auto; border-right: 1px solid var(--rule); }
+  #map { top: 0; }
+  #locate { top: 114px; }
 }
 
 /* Search sheet */
@@ -161,7 +175,7 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 4
 .right { display: grid; justify-items: end; }
 #vlist button { display: grid; grid-template-columns: 16px minmax(70px, auto) 1fr auto; gap: 12px; align-items: center; }
 .livebar { padding: 14px 16px 12px; display: grid; gap: 8px; }
-@media (max-width: 859px) { .livebar { padding-top: 2px; } }
+@media (max-width: 639px) { .livebar { padding-top: 2px; } }
 .livebar > input { height: 46px; padding: 0 12px; width: 100%; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); }
 .livebar > input::placeholder { color: var(--soft); opacity: 1; }
 .empty { padding: 24px 16px; display: grid; gap: 8px; justify-items: start; max-width: 46ch; }
@@ -177,6 +191,20 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 4
 .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 .legend > span { display: flex; align-items: center; gap: 8px; }
 
+/* Map button of a stop, needed only where the list covers the map */
+#mapbtn { display: flex; align-items: center; gap: 6px; min-height: 44px; margin-left: auto; padding: 0 12px; border: 1px solid var(--soft); border-radius: 6px; font-weight: 600; }
+#mapbtn[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+@media (min-width: 640px) { #mapbtn { display: none; } }
+@media (max-width: 639px) { .mapon #v-odhodi .slab { display: none; } }
+@media (max-width: 639px) { .mapon #locate { right: auto; left: 10px; top: 62px; } }
+@media (min-width: 640px) and (max-width: 779px) {
+  .board button { grid-template-columns: 48px minmax(48px, auto) 1fr auto; gap: 8px; }
+  .board .clock { font-size: 1.2rem; }
+  .board .dest b { font-size: .9375rem; }
+}
+.poletip { width: max-content; max-width: 124px; white-space: normal; line-height: 1.2; }
+@media (min-width: 980px) { .poletip { max-width: 220px; } }
+
 /* Sides of a stop */
 .sides { display: grid; gap: 6px; margin: 0 16px 12px; }
 .sides button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 12px; border: 1px solid var(--soft); border-radius: 6px; line-height: 1.25; }
@@ -189,7 +217,7 @@ small .side { width: 18px; height: 18px; margin-right: 6px; font-size: .75rem; }
 
 /* Journey and trip details */
 #v-potovanje, #v-voznja { padding: 12px 16px 28px; }
-@media (max-width: 859px) { #v-potovanje, #v-voznja { padding-top: 0; } }
+@media (max-width: 639px) { #v-potovanje, #v-voznja { padding-top: 0; } }
 .crumb { display: flex; justify-content: space-between; margin-bottom: 14px; }
 .legs { margin-top: 16px; display: grid; gap: 10px; }
 .ride { display: grid; }

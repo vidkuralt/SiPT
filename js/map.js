@@ -23,7 +23,9 @@ export function initMap(el, pick) {
   const zoomClass = () => el.classList.toggle('far', map.getZoom() < 11);
   map.on('zoomend', zoomClass);
   zoomClass();
-  new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(el);
+  // Unfolding or rotating the device changes the width: keep the same place in the middle. Moving the list only trims the map.
+  let width = el.clientWidth;
+  new ResizeObserver(() => { map.invalidateSize({ pan: el.clientWidth !== width, animate: false }); width = el.clientWidth; }).observe(el);
   setInterval(tick, 1000);
 }
 
@@ -112,7 +114,7 @@ export function drawSides(sides, pick) {
   const mid = sides.reduce((n, s) => n + s.lon, 0) / sides.length;
   sides.forEach((s, i) => {
     L.marker([s.lat, s.lon], { keyboard: false, icon: L.divIcon({ className: `pole${s.on ? ' on' : ''}`, iconSize: [28, 28], html: s.letter }) })
-      .bindTooltip(esc(s.label), { permanent: sides.length < 4, direction: s.lon < mid ? 'left' : 'right', offset: [s.lon < mid ? -14 : 14, 0] })
+      .bindTooltip(esc(s.label), { className: 'poletip', permanent: sides.length < 4, direction: s.lon < mid ? 'left' : 'right', offset: [s.lon < mid ? -14 : 14, 0] })
       .on('click', () => pick(i)).addTo(lines);
   });
 }
@@ -124,7 +126,10 @@ export function setFocus(pos, t) {
 }
 
 // Jumps rather than glides: a running zoom animation would override the next view's position.
-export const centerOn = (pos, zoom = 14) => map.setView(pos, Math.max(map.getZoom(), zoom), { animate: false });
+export const centerOn = (pos, zoom = 14) => {
+  map.invalidateSize({ animate: false, pan: false });
+  map.setView(pos, Math.max(map.getZoom(), zoom), { animate: false });
+};
 
 export function showMe(pos) {
   if (me) me.setLatLng(pos);

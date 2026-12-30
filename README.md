@@ -7,6 +7,7 @@
 - **Povezave** – journey search across trains, intercity and city buses, with transfers, walking, live delays and warnings when a connection is at risk
 - **Postaje** – departures and arrivals for any stop, refreshed every 30 seconds; stops with poles on both sides of the road are split by direction, and poles listed by two timetables are merged ("towards Ljubljana AP")
 - **V živo** – map and list of vehicles on the road, sorted by delay, with a stop-by-stop view of each trip
+- List and map side by side on computers, tablets and unfolded foldable phones; on a regular phone a button shows the stop on the map
 - Nine languages: Slovenian, English, German, Spanish, French, Italian, Czech, Polish and Croatian
 - Saved routes and stops, shareable links, dark mode, and the last loaded results when offline
 

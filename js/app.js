@@ -10,7 +10,7 @@ import {
 
 translatePage();
 
-const state = { from: null, to: null, stop: null, side: '', board: null, arrivals: false, results: null, journey: null, fleet: [] };
+const state = { from: null, to: null, stop: null, side: '', board: null, mapOn: false, arrivals: false, results: null, journey: null, fleet: [] };
 let viewCtl = new AbortController();
 let timers = [];
 
@@ -61,6 +61,7 @@ function route() {
   timers = [];
   document.body.dataset.view = view;
   document.body.classList.remove('low');
+  document.body.classList.toggle('mapon', view === 'odhodi' && state.mapOn && params.has('p'));
   $('#grip').setAttribute('aria-expanded', 'true');
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== `v-${view}`;
   const tab = { potovanje: 'pot', voznja: params.get('z') || 'zivo' }[view] || view;
@@ -284,7 +285,7 @@ function openStops(params, signal) {
     try {
       state.board = await api.board(stop, { arrivals: state.arrivals }, signal);
       renderBoard();
-      if (!shown && state.board.sides.length > 1) M.centerOn([stop.lat, stop.lon], 17);
+      if (!shown) showStopOnMap();
       shown = true;
     }
     catch { if (!signal.aborted && !shown) $('#board').innerHTML = problem(tr('boardFailed')); }
@@ -318,6 +319,13 @@ async function showNear() {
   }
 }
 
+/** Centres the map between the sides of the stop, or on the stop itself. */
+function showStopOnMap() {
+  const sides = state.board?.sides || [];
+  const middle = (k) => sides.reduce((n, s) => n + s[k], 0) / sides.length;
+  if (sides.length > 1) M.centerOn([middle('lat'), middle('lon')], 17); else M.centerOn([state.stop.lat, state.stop.lon], 16);
+}
+
 /** Filters the board to one side of the road; the choice stays in the address, so it can be shared. */
 function pickSide(id) {
   state.side = id;
@@ -344,7 +352,7 @@ function renderBoard() {
   const F = arrivals ? ['scheduledArrival', 'arrival'] : ['scheduledDeparture', 'departure'];
   let last = new Date();
   const alerts = [...new Map(rows.flatMap((r) => r.place.alerts || []).map((a) => [a.headerText, a])).values()];
-  $('#board').innerHTML = `<div class="head"><h2>${esc(stop.name)}</h2><button class="icon star" data-act="starstop" aria-pressed="${saved}" aria-label="${tr('saveStop')}">${saved ? '★' : '☆'}</button></div>
+  $('#board').innerHTML = `<div class="head"><h2>${esc(stop.name)}</h2><button id="mapbtn" data-act="map" aria-pressed="${state.mapOn}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.3A7 7 0 0 0 5 9.7C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.7" r="2.5"/></svg>${tr('map')}</button><button class="icon star" data-act="starstop" aria-pressed="${saved}" aria-label="${tr('saveStop')}">${saved ? '★' : '☆'}</button></div>
     ${savedNote(savedAt)}
     <div class="seg plain" role="group" aria-label="${tr('board')}"><button data-act="side" data-v="odhodi" aria-pressed="${!arrivals}">${tr('departures')}</button><button data-act="side" data-v="prihodi" aria-pressed="${arrivals}">${tr('arrivals')}</button></div>
     ${split ? `<div class="sides" role="group" aria-label="${tr('allSides')}"><button data-act="pole" data-id="" aria-pressed="${!chosen}">${tr('allSides')}</button>${sides.map((s) => `<button data-act="pole" data-id="${esc(s.ids[0])}" aria-pressed="${s.on}"><i class="side">${s.letter}</i><span>${esc(s.label)}</span></button>`).join('')}</div>` : ''}
@@ -532,6 +540,14 @@ const actions = {
   pole: (b) => pickSide(b.dataset.id),
   side: (b) => go('odhodi', { p: packPlace(state.stop), ...(state.side ? { s: state.side } : {}), ...(b.dataset.v === 'prihodi' ? { v: 'prihodi' } : {}) }),
   near: showNear,
+  map: (b) => {
+    state.mapOn = !state.mapOn;
+    b.setAttribute('aria-pressed', state.mapOn);
+    document.body.classList.remove('low');
+    document.body.classList.toggle('mapon', state.mapOn);
+    $('#panel').scrollTop = 0;
+    if (state.mapOn) showStopOnMap();
+  },
   share: async () => {
     // A journey lives in memory only, so share the search that produced it.
     const url = document.body.dataset.view === 'potovanje' ? `${location.origin}${location.pathname}${state.results?.key || '#pot'}` : location.href;
