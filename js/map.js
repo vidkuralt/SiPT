@@ -34,6 +34,7 @@ export function detailBox() {
   return { min: [b.getSouth(), b.getWest()], max: [b.getNorth(), b.getEast()] };
 }
 export const onMove = (fn) => map.on('moveend', fn);
+const vehicleState = (v) => `${v.delay >= 5 ? 'late' : ''} ${v.gps ? '' : 'est'}`;
 function vehicleIcon(t, extra = '') {
   const { bg, ink } = lineColors(t);
   return L.divIcon({ className: `veh ${category(t)} ${extra}`, iconSize: [0, 0], html: `<span style="background:${bg};color:${ink}">${esc(lineName(t))}</span>` });
@@ -53,11 +54,12 @@ export function setVehicles(list) {
     if (!v.track) v.track = track(decodePolyline(v.polyline, v.precision));
     let m = markers.get(v.tripId);
     if (!m) {
-      m = L.marker(vehiclePosition(v, Date.now()), { icon: vehicleIcon(v, v.delay >= 5 ? 'late' : ''), keyboard: false });
+      m = L.marker(vehiclePosition(v, Date.now()), { icon: vehicleIcon(v, vehicleState(v)), keyboard: false });
       m.on('click', () => onPick(m.v.tripId));
       m.addTo(fleet);
       markers.set(v.tripId, m);
-    } else if ((m.v.delay >= 5) !== (v.delay >= 5)) m.setIcon(vehicleIcon(v, v.delay >= 5 ? 'late' : ''));
+    } else if (m.look !== vehicleState(v)) m.setIcon(vehicleIcon(v, vehicleState(v)));
+    m.look = vehicleState(v);
     m.v = v;
   }
   for (const [id, m] of markers) if (!seen.has(id)) { fleet.removeLayer(m); markers.delete(id); }
@@ -102,6 +104,17 @@ export function drawLines(parts, fit = true) {
     all.push(...p.points);
   }
   if (fit && all.length) map.fitBounds(L.latLngBounds(all), { padding: [36, 36], maxZoom: 15, animate: false });
+}
+
+/** Sides of one stop: [{lat, lon, letter, label, on}]. Labels point away from each other. */
+export function drawSides(sides, pick) {
+  clearLines();
+  const mid = sides.reduce((n, s) => n + s.lon, 0) / sides.length;
+  sides.forEach((s, i) => {
+    L.marker([s.lat, s.lon], { keyboard: false, icon: L.divIcon({ className: `pole${s.on ? ' on' : ''}`, iconSize: [28, 28], html: s.letter }) })
+      .bindTooltip(esc(s.label), { permanent: sides.length < 4, direction: s.lon < mid ? 'left' : 'right', offset: [s.lon < mid ? -14 : 14, 0] })
+      .on('click', () => pick(i)).addTo(lines);
+  });
 }
 
 export function setFocus(pos, t) {

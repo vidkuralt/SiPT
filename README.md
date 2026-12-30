@@ -5,7 +5,7 @@
 ## What it does
 
 - **Povezave** – journey search across trains, intercity and city buses, with transfers, walking, live delays and warnings when a connection is at risk
-- **Postaje** – departures and arrivals for any stop, refreshed every 30 seconds
+- **Postaje** – departures and arrivals for any stop, refreshed every 30 seconds; stops with poles on both sides of the road are split by direction, and poles listed by two timetables are merged ("towards Ljubljana AP")
 - **V živo** – map and list of vehicles on the road, sorted by delay, with a stop-by-stop view of each trip
 - Nine languages: Slovenian, English, German, Spanish, French, Italian, Czech, Polish and Croatian
 - Saved routes and stops, shareable links, dark mode, and the last loaded results when offline
@@ -38,7 +38,7 @@ Open <http://localhost:8000>. Opening `index.html` directly does not work, becau
 
 The NAP feed itself needs a registered account and cannot be read from a browser, so the app uses Transitous, which imports it.
 
-**Positions.** A vehicle with a GPS fix newer than three minutes is drawn where it is. Every other vehicle is placed between two stops using its timetable and current delay. The trip view says which of the two applies.
+**Positions.** A vehicle with a GPS fix newer than three minutes is drawn where it is. Every other vehicle is placed between two stops using its timetable and current delay. In the list a pulsing dot marks a GPS fix and a hollow ring an estimate; on the map estimated vehicles have a dashed border.
 
 **Fair use.** Transitous is run by volunteers for open-source, non-commercial apps. Keep the source link visible, keep the repository public, and [contact them](https://transitous.org/api/) before exceeding about 720 journey searches a day. The brezavta.si API is a beta without published guarantees; if it stops answering, the app falls back to estimated positions.
 

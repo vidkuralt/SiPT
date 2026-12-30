@@ -5,12 +5,12 @@ import { combo, locate } from './combo.js';
 import { t as tr, lang, translatePage } from './i18n.js';
 import {
   $, esc, time, day, sameDay, duration, relative, delayOf, delayBadge, category, kindLabel, plate,
-  destination, lineName, lineColors, decodePolyline, track, pointAt, projectStops, store, alertsHtml, metres,
+  destination, lineName, lineColors, decodePolyline, track, pointAt, projectStops, store, alertsHtml, metres, fold, fixDot, sameStopName,
 } from './util.js';
 
 translatePage();
 
-const state = { from: null, to: null, stop: null, arrivals: false, results: null, journey: null, fleet: [] };
+const state = { from: null, to: null, stop: null, side: '', board: null, arrivals: false, results: null, journey: null, fleet: [] };
 let viewCtl = new AbortController();
 let timers = [];
 
@@ -277,16 +277,26 @@ function openStops(params, signal) {
   M.drawLines([{ points: [[stop.lat, stop.lon]], color: '#000', stops: [{ ...stop, big: true }] }], false);
   M.centerOn([stop.lat, stop.lon], 15);
   state.arrivals = params.get('v') === 'prihodi';
+  state.side = params.get('s') || '';
   $('#board').innerHTML = loading(tr('loadingBoard'));
   let shown = false;
   poll(async () => {
-    try { renderBoard(await api.board(stop, { arrivals: state.arrivals }, signal)); shown = true; }
+    try {
+      state.board = await api.board(stop, { arrivals: state.arrivals }, signal);
+      renderBoard();
+      if (!shown && state.board.sides.length > 1) M.centerOn([stop.lat, stop.lon], 17);
+      shown = true;
+    }
     catch { if (!signal.aborted && !shown) $('#board').innerHTML = problem(tr('boardFailed')); }
   }, 30000);
 }
 
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Where vehicles go from this side of the road. */
+const sideLabel = (s) => (s.rail ? tr('liveRail') : s.towards ? capital(tr('towards', { place: s.towards })) : '');
+
 function stopButtons(list) {
-  return `<ul class="rows">${list.map((s) => `<li><button class="stopbtn" data-act="stop" data-p="${esc(packPlace(s))}"><b>${esc(s.name)}</b><span>${s.distance !== undefined ? `${Math.max(10, Math.round(s.distance / 10) * 10)} m` : esc(s.area || '')}</span></button></li>`).join('')}</ul>`;
+  return `<ul class="rows">${list.map((s) => `<li><button class="stopbtn" data-act="stop" data-p="${esc(packPlace(s))}"${s.ids ? ` data-s="${esc(s.id)}"` : ''}><b>${esc(s.name)}${s.ids && sideLabel(s) ? `<small>${esc(sideLabel(s))}</small>` : ''}</b><span>${s.distance !== undefined ? `${Math.max(10, Math.round(s.distance / 10) * 10)} m` : esc(s.area || '')}</span></button></li>`).join('')}</ul>`;
 }
 
 function showStopShortcuts() {
@@ -308,8 +318,27 @@ async function showNear() {
   }
 }
 
-function renderBoard({ rows, savedAt }) {
+/** Filters the board to one side of the road; the choice stays in the address, so it can be shared. */
+function pickSide(id) {
+  state.side = id;
+  const params = new URLSearchParams(location.hash.split('?')[1]);
+  if (id) params.set('s', id); else params.delete('s');
+  history.replaceState(null, '', `#odhodi?${params}`);
+  renderBoard();
+}
+
+function renderBoard() {
   const { stop, arrivals } = state;
+  const { savedAt } = state.board;
+  const sides = state.board.sides.map((s, i) => ({ ...s, letter: String.fromCharCode(65 + i), label: sideLabel(s) || s.name, on: s.ids.includes(state.side) }));
+  const split = sides.length > 1;
+  const chosen = split && sides.find((s) => s.on);
+  const rows = chosen ? state.board.rows.filter((r) => chosen.ids.includes(r.place.stopId)) : state.board.rows;
+  const sideOf = (r) => sides.find((s) => s.ids.includes(r.place.stopId));
+  const letterOf = (r) => (split && !chosen ? `<i class="side">${sideOf(r).letter}</i>` : '');
+  // The second name of the same pole would only look like another stop.
+  const otherStop = (r) => !sideOf(r).names.some((n) => sameStopName(n, stop.name)) && r.place.name;
+  if (split) M.drawSides(sides, (i) => pickSide(sides[i].on ? '' : sides[i].ids[0]));
   const open = $('#board .alerts')?.open;
   const saved = store.get('stops', []).some((s) => s.name === stop.name);
   const F = arrivals ? ['scheduledArrival', 'arrival'] : ['scheduledDeparture', 'departure'];
@@ -318,6 +347,7 @@ function renderBoard({ rows, savedAt }) {
   $('#board').innerHTML = `<div class="head"><h2>${esc(stop.name)}</h2><button class="icon star" data-act="starstop" aria-pressed="${saved}" aria-label="${tr('saveStop')}">${saved ? '★' : '☆'}</button></div>
     ${savedNote(savedAt)}
     <div class="seg plain" role="group" aria-label="${tr('board')}"><button data-act="side" data-v="odhodi" aria-pressed="${!arrivals}">${tr('departures')}</button><button data-act="side" data-v="prihodi" aria-pressed="${arrivals}">${tr('arrivals')}</button></div>
+    ${split ? `<div class="sides" role="group" aria-label="${tr('allSides')}"><button data-act="pole" data-id="" aria-pressed="${!chosen}">${tr('allSides')}</button>${sides.map((s) => `<button data-act="pole" data-id="${esc(s.ids[0])}" aria-pressed="${s.on}"><i class="side">${s.letter}</i><span>${esc(s.label)}</span></button>`).join('')}</div>` : ''}
     ${alertsHtml(alerts).replace('<details', `<details${open ? ' open' : ''}`)}
     ${rows.length ? `<ol class="rows board">${rows.map((r) => {
       const sched = r.place[F[0]], act = r.place[F[1]];
@@ -326,7 +356,7 @@ function renderBoard({ rows, savedAt }) {
       const off = r.cancelled || r.tripCancelled;
       const place = arrivals ? r.tripFrom?.name : destination(r);
       return `${head}<li><button data-act="trip" data-id="${esc(r.tripId)}" data-tab="odhodi" class="${off ? 'off' : ''}">
-        <b class="clock">${time(sched)}</b>${plate(r)}<span class="dest"><b>${esc(place)}</b>${r.place.name !== stop.name || r.place.track ? `<small>${esc([r.place.name !== stop.name && r.place.name, r.place.track && tr('platform', { n: r.place.track })].filter(Boolean).join(', '))}</small>` : ''}</span>
+        <b class="clock">${time(sched)}</b>${plate(r)}<span class="dest"><b>${esc(place)}</b>${otherStop(r) || r.place.track || letterOf(r) ? `<small>${letterOf(r)}${esc([otherStop(r), r.place.track && tr('platform', { n: r.place.track })].filter(Boolean).join(', '))}</small>` : ''}</span>
         <span class="right">${off ? OFF : `${delayBadge(delayOf(sched, act, r.realTime), { quiet: true })}<small>${relative(act)}</small>`}</span></button></li>`;
     }).join('')}</ol>` : `<div class="empty"><p>${tr('noServices')}</p></div>`}`;
 }
@@ -394,19 +424,19 @@ function openLive(_, signal) {
   }, 20000);
 }
 
-const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function renderFleet() {
   const cats = catsOf('vcats');
   const q = fold($('#vsearch').value.trim()).replace(/\s+/g, '');
   const list = state.fleet.filter((v) => cats.has(category(v)) && (!q || fold(lineName(v)).replace(/\s+/g, '').includes(q)));
   M.setVehicles(list);
+  $('#vlegend').innerHTML = list.length ? `<span>${fixDot(true)}${tr('posGps')}</span><span>${fixDot(false)}${tr('posEst')}</span>` : '';
   const late = list.filter((v) => v.delay >= 5).length;
   const located = list.filter((v) => v.gps).length;
   $('#vsum').textContent = list.length
     ? `${tr('fleet', { n: list.length })}, ${tr('fleetRest', { gps: located, late })}.`
     : q ? tr('noVehicleMatch') : tr('noVehicles');
   const top = [...list].sort((a, b) => (b.delay ?? -99) - (a.delay ?? -99) || lineName(a).localeCompare(lineName(b), lang, { numeric: true })).slice(0, 80);
-  $('#vlist').innerHTML = top.map((v) => `<li><button data-act="trip" data-id="${esc(v.tripId)}" data-tab="zivo">${plate(v)}<span class="dest"><b>${esc(v.to.name)}</b><small>${esc(Date.now() < v.dep ? tr('startsAt', { place: v.from.name }) : tr('nextAt', { time: time(v.arr) }))}</small></span><span class="right">${delayBadge(v.delay)}</span></button></li>`).join('');
+  $('#vlist').innerHTML = top.map((v) => `<li><button data-act="trip" data-id="${esc(v.tripId)}" data-tab="zivo">${fixDot(v.gps)}${plate(v)}<span class="dest"><b>${esc(v.to.name)}</b><small>${esc(Date.now() < v.dep ? tr('startsAt', { place: v.from.name }) : tr('nextAt', { time: time(v.arr) }))}</small></span><span class="right">${delayBadge(v.delay)}</span></button></li>`).join('');
 }
 
 /* ---------- one vehicle ---------- */
@@ -450,7 +480,7 @@ function openTrip(params, signal) {
       : next <= 0 ? tr('leavesAt', { time: time(S[0].departure) }) : tr('nextStop', { place: S[next].name, time: time(S[next].arrival) });
     const source = !on || t.cancelled ? '' : gps ? tr('srcGps', { time: time(gps.at) }) : tr(t.realTime ? 'srcLive' : 'srcPlan');
     root.innerHTML = `${nav}<div class="triphead">${plate(t)}<div><h1>${esc(S[0].name)} – ${esc(S.at(-1).name)}</h1><p class="note">${kindLabel(t)}, ${esc(t.agencyName)}</p></div></div>
-      <div class="status ${t.cancelled || delay >= 5 ? 'late' : ''}"><div class="big">${t.cancelled ? tr('bigCancelled') : delay === null ? tr('bigScheduled') : delay >= 1 ? tr('bigLate', { n: delay }) : delay <= -1 ? tr('early', { n: -delay }) : tr('bigOnTime')}</div><p>${esc(where)}</p>${source ? `<p class="note">${source}</p>` : ''}</div>
+      <div class="status ${t.cancelled || delay >= 5 ? 'late' : ''}"><div class="big">${t.cancelled ? tr('bigCancelled') : delay === null ? tr('bigScheduled') : delay >= 1 ? tr('bigLate', { n: delay }) : delay <= -1 ? tr('early', { n: -delay }) : tr('bigOnTime')}</div><p>${esc(where)}</p>${source ? `<p class="note">${fixDot(gps)} ${source}</p>` : ''}</div>
       ${alertsHtml(alerts).replace('<details', `<details${opened ? ' open' : ''}`)}
       <ol class="line" style="--line:${lineColors(t).bg}">${S.map((s, i) => `<li class="${next < 0 || i < next ? 'past' : i === next && on ? 'next' : ''}${s.cancelled ? ' off' : ''}">
         ${stopTime(i ? s.scheduledArrival || s.scheduledDeparture : s.scheduledDeparture, i ? s.arrival || s.departure : s.departure, t.realTime)}
@@ -498,8 +528,9 @@ const actions = {
   journey: (b) => { state.journey = state.results.itineraries[b.dataset.i]; go('potovanje'); },
   page: (b) => page(b.dataset.dir, b),
   trip: (b) => go('voznja', { id: b.dataset.id, z: b.dataset.tab }),
-  stop: (b) => go('odhodi', { p: b.dataset.p }),
-  side: (b) => go('odhodi', { p: packPlace(state.stop), ...(b.dataset.v === 'prihodi' ? { v: 'prihodi' } : {}) }),
+  stop: (b) => go('odhodi', { p: b.dataset.p, ...(b.dataset.s ? { s: b.dataset.s } : {}) }),
+  pole: (b) => pickSide(b.dataset.id),
+  side: (b) => go('odhodi', { p: packPlace(state.stop), ...(state.side ? { s: state.side } : {}), ...(b.dataset.v === 'prihodi' ? { v: 'prihodi' } : {}) }),
   near: showNear,
   share: async () => {
     // A journey lives in memory only, so share the search that produced it.

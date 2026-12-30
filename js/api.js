@@ -1,5 +1,5 @@
 // Data access. Everything runs in the browser; there is no backend and no key.
-import { feedOf, lineName, category, metres } from './util.js';
+import { feedOf, lineName, category, metres, sameStopName, groupSides, nameSides } from './util.js';
 import { lang } from './i18n.js';
 
 const API = 'https://api.transitous.org/api';
@@ -42,7 +42,11 @@ export async function geocode(text, { stopsOnly = false, signal } = {}) {
     const area = m.areas?.find((a) => a.default)?.name || '';
     const p = { type: m.type, id: m.type === 'STOP' ? m.id : undefined, name: m.name, area, lat: m.lat, lon: m.lon, modes: m.modes || [] };
     // The same station can come from several national feeds; keep one, preferring the Slovenian id.
-    const twin = out.find((o) => o.type === p.type && o.name === p.name && metres([o.lat, o.lon], [p.lat, p.lon]) < 300);
+    // The city feed calls it "Tivoli", the national one "Ljubljana Tivoli".
+    const twin = out.find((o) => {
+      const d = metres([o.lat, o.lon], [p.lat, p.lon]);
+      return o.type === p.type && (o.name === p.name ? d < 300 : p.type === 'STOP' && d < 80 && sameStopName(o.name, p.name));
+    });
     if (!twin) out.push(p);
     else if (p.id?.startsWith('si-') && !twin.id?.startsWith('si-')) Object.assign(twin, p, { modes: [...new Set([...twin.modes, ...p.modes])] });
   }
@@ -96,18 +100,20 @@ export async function plan({ from, to, when, arriveBy, cats, cursor }, signal) {
 }
 
 export async function board(stop, { arrivals = false } = {}, signal) {
-  const params = { stopId: stop.id, center: `${stop.lat},${stop.lon}`, radius: 80, n: 40, language: lang, arriveBy: arrivals, direction: 'LATER' };
+  const params = { stopId: stop.id, center: `${stop.lat},${stop.lon}`, radius: 150, n: 60, language: lang, arriveBy: arrivals, direction: 'LATER' };
   const data = await getJson(`${API}/v6/stoptimes?${query(params)}`, { signal, cacheKey: cacheUrl('board', params) });
   const field = arrivals ? 'scheduledArrival' : 'scheduledDeparture';
   const rows = [];
   for (const r of data.stopTimes) {
     if (r.pickupDropoffType === 'NOT_ALLOWED' && !r.cancelled) continue;
+    // The opposite side of a wide road can be over 100 m away; other stops count only when they are next to this one.
+    if (metres([stop.lat, stop.lon], [r.place.lat, r.place.lon]) > 80 && !sameStopName(r.place.name, stop.name)) continue;
     const i = rows.findIndex((o) => trainNo(r) && trainNo(o) === trainNo(r)
       && Math.abs(new Date(o.place[field]) - new Date(r.place[field])) < 11 * 60000);
     if (i < 0) rows.push(r);
     else if (feedOf(rows[i].tripId) !== 'si-nap' && feedOf(r.tripId) === 'si-nap') rows[i] = r;
   }
-  return { rows, savedAt: data.savedAt };
+  return { rows, sides: nameSides(groupSides(rows.map((r) => r.place), rows), rows), savedAt: data.savedAt };
 }
 
 export async function trip(id, signal) {
@@ -129,18 +135,21 @@ export async function vehicles({ box = SLOVENIA, precision = 3 } = {}, signal) {
   return list.filter((s) => feedOf(s.trips[0].tripId).startsWith('si-'));
 }
 
+/** Stops around a point, one entry per side of the road, nearest first. */
 export async function stopsNear(lat, lon, signal) {
   const [dLat, dLon] = [0.009, 0.013];
-  const list = await getJson(`${API}/v6/map/stops?${query({
-    min: `${lat - dLat},${lon - dLon}`, max: `${lat + dLat},${lon + dLon}`, language: lang,
-  })}`, { signal });
-  const byName = new Map();
-  for (const s of list) {
-    if (!s.stopId.startsWith('si-')) continue;
-    const d = metres([lat, lon], [s.lat, s.lon]);
-    if (!byName.has(s.name) || byName.get(s.name).distance > d) byName.set(s.name, { type: 'STOP', id: s.stopId, name: s.name, area: '', lat: s.lat, lon: s.lon, modes: s.modes || [], distance: d });
-  }
-  return [...byName.values()].sort((a, b) => a.distance - b.distance).slice(0, 8);
+  const [list, next] = await Promise.all([
+    getJson(`${API}/v6/map/stops?${query({
+      min: `${lat - dLat},${lon - dLon}`, max: `${lat + dLat},${lon + dLon}`, language: lang,
+    })}`, { signal }),
+    // Upcoming departures tell where each side leads; without them the list still works.
+    getJson(`${API}/v6/stoptimes?${query({ center: `${lat},${lon}`, radius: 600, n: 150, language: lang, direction: 'LATER' })}`, { signal })
+      .then((d) => d.stopTimes, () => []),
+  ]);
+  const sides = groupSides(list.filter((s) => s.stopId.startsWith('si-')), next)
+    .map((s) => ({ ...s, distance: metres([lat, lon], [s.lat, s.lon]) }))
+    .sort((a, b) => a.distance - b.distance).slice(0, 12);
+  return nameSides(sides, next).map((s) => ({ ...s, type: 'STOP', id: s.ids[0], area: '', modes: [] }));
 }
 
 const FEEDS = { IJPP: 'si-nap', LPP: 'si-lpp', MARPROM: 'si-maribor' };

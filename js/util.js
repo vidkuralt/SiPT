@@ -70,6 +70,9 @@ export function lineColors(t) {
   return { bg: `#${raw}`, ink: inkFor(raw) };
 }
 
+/** Position source at a glance: a pulsing dot for a GPS fix, a hollow ring for an estimate. */
+export const fixDot = (gps) => `<span class="fix ${gps ? 'gps' : 'est'}" title="${tr(gps ? 'posGps' : 'posEst')}"><span class="sr">${tr(gps ? 'posGps' : 'posEst')}</span></span>`;
+
 export function plate(t) {
   const { bg, ink } = lineColors(t);
   return `<span class="plate ${category(t)}" style="background:${bg};color:${ink}">${esc(lineName(t))}</span>`;
@@ -83,6 +86,101 @@ export function metres(a, b) {
   const x = (b[1] - a[1]) * k * Math.cos(((a[0] + b[0]) / 2) * k);
   const y = (b[0] - a[0]) * k;
   return Math.hypot(x, y) * 6371000;
+}
+
+export const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** City feeds say "Tivoli" where the national one says "Ljubljana Tivoli". */
+export function sameStopName(a, b) {
+  const [x, y] = [fold(a), fold(b)];
+  return x === y || x.endsWith(` ${y}`) || y.endsWith(` ${x}`);
+}
+
+const TOWN = /^(ljub|mari|celj|kran|kope|novo|mest)/;
+const words = (name) => (fold(name).match(/[a-z0-9]{4,}/g) || []).map((w) => w.slice(0, 4)).filter((w) => !TOWN.test(w));
+/** Looser than sameStopName, for feeds that abbreviate: "Ul. Pariške komune" and "Maribor Ul.Pariške komune". */
+const alike = (a, b) => sameStopName(a, b) || words(a).some((w) => words(b).includes(w));
+
+/** Average travel direction at each stop, from where its trips start to where they end: Map stopId -> [x, y]. */
+function headings(rows) {
+  const unit = (a, b) => {
+    const x = (b.lon - a.lon) * Math.cos((a.lat * Math.PI) / 180), y = b.lat - a.lat, h = Math.hypot(x, y);
+    return h ? [x / h, y / h] : [0, 0];
+  };
+  const out = new Map();
+  for (const { place, tripFrom, tripTo } of rows) {
+    if (!tripFrom?.lat || !tripTo?.lat) continue;
+    const a = unit(place, tripTo), b = unit(place, tripFrom), o = out.get(place.stopId) || [0, 0];
+    out.set(place.stopId, [o[0] + a[0] - b[0], o[1] + a[1] - b[1]]);
+  }
+  for (const o of out.values()) { const h = Math.hypot(...o) || 1; o[0] /= h; o[1] /= h; }
+  return out;
+}
+
+const stopFeed = (id) => id.split('_')[0];
+/**
+ * Groups stop records into physical sides of the road. City and national feeds list the same pole separately,
+ * often under another name and some metres off, so records are matched by distance and travel direction.
+ * Two records of the same feed are always different poles. All rail records form one group.
+ * Takes [{stopId, name, lat, lon, modes}] and departures, returns [{ids, names, name, lat, lon, rail}] in a stable order.
+ */
+export function groupSides(stops, rows = []) {
+  const dir = headings(rows);
+  const groups = [...new Map(stops.map((s) => [s.stopId, s])).values()]
+    .sort((a, b) => (a.stopId < b.stopId ? -1 : 1))
+    .map((s) => ({ ids: [s.stopId], names: [s.name], name: s.name, lat: s.lat, lon: s.lon, rail: (s.modes || []).some((m) => RAIL.has(m)) }));
+  const near = [], far = [];
+  groups.forEach((a, i) => groups.slice(i + 1).forEach((b) => {
+    if (a.rail !== b.rail) return;
+    const d = metres([a.lat, a.lon], [b.lat, b.lon]);
+    if (a.rail) { if (d < 400) near.push([d, a, b]); return; }
+    if (stopFeed(a.ids[0]) === stopFeed(b.ids[0])) return;
+    const u = dir.get(a.ids[0]), v = dir.get(b.ids[0]);
+    const same = u && v ? u[0] * v[0] + u[1] * v[1] : 0; // 1 = same way, -1 = opposite, 0 = unknown
+    const foreign = !a.ids[0].startsWith('si-') || !b.ids[0].startsWith('si-');
+    const kin = alike(a.name, b.name);
+    const cost = d + 30 * (1 - same);
+    if (d < 15 || (d < 30 && foreign) || (d < 60 && kin && same > -0.5)) near.push([cost, a, b]);
+    else if (d < 160 && same > 0.5 && sameStopName(a.name, b.name)) far.push([cost, a, b]);
+  }));
+  const home = new Map(groups.map((g) => [g, g]));
+  const byCost = (p, q) => p[0] - q[0];
+  // Close pairs first; the distant ones only join records that are still without a partner.
+  for (const [, a, b] of [...near.sort(byCost), ...far.sort(byCost)]) {
+    const [x, y] = [home.get(a), home.get(b)];
+    if (x === y || (!x.rail && x.ids.some((m) => y.ids.some((n) => stopFeed(m) === stopFeed(n))))) continue;
+    x.ids.push(...y.ids);
+    x.names.push(...y.names);
+    for (const [g, h] of home) if (h === y) home.set(g, x);
+  }
+  return [...new Set(home.values())];
+}
+
+/** "DOLGI MOST P+R" -> "Dolgi Most P+R"; short words stay, they are usually abbreviations. */
+const calm = (s) => s.replace(/\p{Lu}{4,}/gu, (w) => w[0] + w.slice(1).toLowerCase());
+
+/** Adds `towards` to every side: up to three destinations that tell it apart from the other sides of the same stop. */
+export function nameSides(sides, rows) {
+  const tallies = sides.map((side) => {
+    const tally = new Map();
+    for (const r of rows) {
+      const name = side.ids.includes(r.place.stopId) && destination(r);
+      if (!name || side.names.some((n) => sameStopName(name, n))) continue;
+      const o = tally.get(fold(name)) || { name: calm(name), n: 0, city: category(r) === 'city' };
+      o.n++;
+      tally.set(fold(name), o);
+    }
+    return tally;
+  });
+  return sides.map((side, i) => {
+    const elsewhere = (key) => sides.reduce((n, o, j) => n + (j !== i && o.names.some((n) => side.names.some((m) => sameStopName(n, m))) ? tallies[j].get(key)?.n || 0 : 0), 0);
+    const all = [...tallies[i]].map(([key, o]) => ({ ...o, score: o.n - elsewhere(key) })).sort((a, b) => b.score - a.score);
+    const own = all.filter((o) => o.score > 0);
+    const list = own.length ? own : all;
+    // The main regional and the main city destination first, so both kinds of passenger recognise the side.
+    const lead = [list.find((o) => !o.city), list.find((o) => o.city)].filter(Boolean);
+    return { ...side, towards: [...new Set([...lead, ...list])].slice(0, 3).map((o) => o.name).join(', ') };
+  });
 }
 
 export function decodePolyline(str, precision) {
